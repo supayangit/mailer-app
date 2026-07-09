@@ -6,9 +6,10 @@ import { z } from 'zod'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, Suspense } from 'react'
-import { Eye, EyeOff, BookOpen } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { FcGoogle } from 'react-icons/fc'
 import { useAuth } from '@/hooks/useAuth'
+import { useAuthContext } from '@/context/AuthContext'
 import toast from 'react-hot-toast'
 
 const loginSchema = z.object({
@@ -25,6 +26,7 @@ function LoginForm() {
   const searchParams = useSearchParams()
   const redirect = searchParams.get('redirect') || '/'
   const { login, signInWithGoogle } = useAuth()
+  const { login: contextLogin } = useAuthContext()
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
@@ -41,9 +43,13 @@ function LoginForm() {
       const result = await login({ email, password })
       if (result?.error) {
         toast.error(result.error.message || 'Invalid credentials')
-      } else {
+      } else if (result?.token && result?.user) {
+        // Store token and user in context
+        contextLogin(result.user, result.token)
         toast.success('Welcome back!')
         router.push(redirect)
+      } else {
+        toast.error('Login successful but missing user data')
       }
     } catch (err) {
       toast.error('Login failed. Please try again.')
@@ -83,12 +89,14 @@ function LoginForm() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 font-serif font-bold text-primary text-2xl">
-            <BookOpen className="h-7 w-7" />
-            LifeLessons
+          <Link href="/" className="inline-flex items-center gap-2 group">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center group-hover:shadow-lg transition-shadow">
+              <span className="text-white font-bold text-lg">M</span>
+            </div>
+            <span className="text-2xl font-semibold text-gray-900">Mailer App</span>
           </Link>
-          <h1 className="mt-4 text-2xl font-bold font-serif text-foreground">Welcome back</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Sign in to your account</p>
+          <h1 className="mt-6 text-2xl font-bold text-foreground">Welcome back</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Sign in to your Mailer App account</p>
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">

@@ -6,9 +6,10 @@ import { z } from 'zod'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { Eye, EyeOff, BookOpen, CheckCircle2, XCircle } from 'lucide-react'
+import { Eye, EyeOff, CheckCircle2, XCircle } from 'lucide-react'
 import { FcGoogle } from 'react-icons/fc'
 import { useAuth } from '@/hooks/useAuth'
+import { useAuthContext } from '@/context/AuthContext'
 import toast from 'react-hot-toast'
 
 const registerSchema = z
@@ -40,6 +41,7 @@ function PasswordRule({ met, label }) {
 export default function RegisterPage() {
   const router = useRouter()
   const { signup, signInWithGoogle } = useAuth()
+  const { login: contextLogin } = useAuthContext()
   
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -58,9 +60,13 @@ export default function RegisterPage() {
       const result = await signup({ name, email, password, image })
       if (result?.error) {
         toast.error(result.error.message || 'Registration failed')
-      } else {
-        toast.success('Account created! Welcome to LifeLessons.')
+      } else if (result?.token && result?.user) {
+        // Store token and user in context
+        contextLogin(result.user, result.token)
+        toast.success('Account created! Welcome to Mailer App.')
         router.push('/')
+      } else {
+        toast.error('Registration successful but missing user data')
       }
     } catch {
       toast.error('Registration failed. Please try again.')
@@ -104,12 +110,14 @@ export default function RegisterPage() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 font-serif font-bold text-primary text-2xl">
-            <BookOpen className="h-7 w-7" />
-            LifeLessons
+          <Link href="/" className="inline-flex items-center gap-2 group">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center group-hover:shadow-lg transition-shadow">
+              <span className="text-white font-bold text-lg">M</span>
+            </div>
+            <span className="text-2xl font-semibold text-gray-900">Mailer App</span>
           </Link>
-          <h1 className="mt-4 text-2xl font-bold font-serif text-foreground">Create your account</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Join thousands learning from real experiences</p>
+          <h1 className="mt-6 text-2xl font-bold text-foreground">Create your account</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Start testing emails with Mailer App today</p>
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
