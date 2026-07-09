@@ -42,13 +42,33 @@ function LoginForm() {
     try {
       const result = await login({ email, password })
       if (result?.error) {
-        toast.error(result.error.message || 'Invalid credentials')
-      } else if (result?.token && result?.user) {
-        // Store token and user in context
-        contextLogin(result.user, result.token)
-        toast.success('Welcome back!')
-        router.push(redirect)
+        const errorMessage =
+          typeof result.error === 'string'
+            ? result.error
+            : result.error.message || result.error.detail || 'Invalid credentials'
+        console.error('Signin error response', result)
+        toast.error(errorMessage)
+      } else if (result && !result?.error) {
+        const authenticatedUser =
+          result.user ??
+          result.profile ??
+          result.session?.user ??
+          result.session?.session?.user
+        const token =
+          result.token ??
+          result.session?.token ??
+          result.session?.session?.token
+
+        if (authenticatedUser) {
+          contextLogin(authenticatedUser, token)
+          toast.success('Welcome back!')
+          router.push(redirect)
+        } else {
+          console.error('Signin missing user response', result)
+          toast.error('Login succeeded but could not load user profile')
+        }
       } else {
+        console.error('Signin unexpected response', result)
         toast.error('Login successful but missing user data')
       }
     } catch (err) {

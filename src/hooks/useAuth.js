@@ -1,12 +1,36 @@
+function normalizeAuthResponse(data) {
+  if (!data || typeof data !== 'object') {
+    return { token: null, user: null }
+  }
+
+  const token =
+    data.token ??
+    data.session?.token ??
+    data.session?.session?.token ??
+    null
+
+  const user =
+    data.user ??
+    data.profile ??
+    data.session?.user ??
+    data.session?.session?.user ??
+    null
+
+  return { ...data, token, user }
+}
+
 export function useAuth() {
   async function fetchProfile(token) {
     console.log('useAuth.fetchProfile: fetching profile')
+    const headers = { 'Content-Type': 'application/json' }
+    if (token) {
+      headers.Authorization = `Bearer ${token}`
+    }
+
     const res = await fetch('/api/user/profile', {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
+      credentials: 'same-origin',
     })
     const data = await res.json()
     if (!res.ok) {
@@ -24,21 +48,24 @@ export function useAuth() {
       body: JSON.stringify(payload),
     })
     const data = await res.json()
-    console.log('useAuth.signup: response', data)
+    const normalized = normalizeAuthResponse(data)
+    console.log('useAuth.signup: response', normalized)
 
-    // If signup successful, fetch profile
-    if (res.ok && data?.token) {
+    if (!res.ok) {
+      return normalized
+    }
+
+    if (!normalized.user && normalized.token) {
       try {
-        const profile = await fetchProfile(data.token)
+        const profile = await fetchProfile(normalized.token)
         console.log('useAuth.signup: profile after signup', profile)
-        return { ...data, profile }
+        return { ...normalized, user: profile ?? normalized.user }
       } catch (e) {
         console.warn('Failed to fetch profile after signup:', e)
-        return data
       }
     }
 
-    return data
+    return normalized
   }
 
   async function login(payload) {
@@ -48,28 +75,30 @@ export function useAuth() {
       body: JSON.stringify(payload),
     })
     const data = await res.json()
-    console.log('useAuth.login: response', data)
+    const normalized = normalizeAuthResponse(data)
+    console.log('useAuth.login: response', normalized)
 
-    // If login successful, fetch profile
-    if (res.ok && data?.token) {
+    if (!res.ok) {
+      return normalized
+    }
+
+    if (!normalized.user && normalized.token) {
       try {
-        const profile = await fetchProfile(data.token)
+        const profile = await fetchProfile(normalized.token)
         console.log('useAuth.login: profile after login', profile)
-        return { ...data, profile }
+        return { ...normalized, user: profile ?? normalized.user }
       } catch (e) {
         console.warn('Failed to fetch profile after login:', e)
-        return data
       }
     }
 
-    return data
+    return normalized
   }
 
   async function signInWithGoogle() {
     const res = await fetch('/api/auth/google', { method: 'POST' })
     const data = await res.json()
     if (data?.redirectUrl) {
-      // redirect the browser to backend OAuth URL
       window.location.href = data.redirectUrl
     }
     return data

@@ -5,21 +5,28 @@ const BACKEND = process.env.BACKEND_URL || 'http://localhost:5000'
 export async function GET(request) {
   try {
     const token = request.headers.get('authorization')?.replace('Bearer ', '')
+    const cookie = request.headers.get('cookie')
+    const origin = request.headers.get('origin') || process.env.FRONTEND_URL
 
-    if (!token) {
-      return NextResponse.json(
-        { error: 'No authorization token provided' },
-        { status: 401 }
-      )
+    // Ensure backend receives Host/X-Forwarded headers required by BetterAuth
+    const backendHost = new URL(BACKEND).host
+    const forwardedHost = request.headers.get('host') || ''
+    const forwardedProto = request.headers.get('x-forwarded-proto') || request.headers.get('x-forwarded-protocol') || 'http'
+
+    const headers = {
+      'Content-Type': 'application/json',
+      Host: backendHost,
+      'X-Forwarded-Host': forwardedHost,
+      'X-Forwarded-Proto': forwardedProto,
+      ...(origin ? { Origin: origin } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
     }
 
     // Fetch user profile from backend
-    const res = await fetch(`${BACKEND}/user/profile`, {
+    const res = await fetch(`${BACKEND}/api/user/profile`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
     })
 
     const data = await res.json()
@@ -51,7 +58,7 @@ export async function PUT(request) {
     }
 
     // Update user profile on backend
-    const res = await fetch(`${BACKEND}/user/profile`, {
+    const res = await fetch(`${BACKEND}/api/user/profile`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',

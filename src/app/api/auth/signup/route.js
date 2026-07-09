@@ -5,35 +5,35 @@ const BACKEND = process.env.BACKEND_URL || 'http://localhost:5000'
 export async function POST(request) {
   try {
     const body = await request.json()
+    const origin = request.headers.get('origin') || process.env.FRONTEND_URL
 
-    // Forward signup request to backend
-    const res = await fetch(`${BACKEND}/auth/signup`, {
+    // Forward signup request to the backend BetterAuth endpoint
+    const res = await fetch(`${BACKEND}/api/auth/sign-up/email`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(origin ? { Origin: origin } : {}),
+      },
       body: JSON.stringify(body),
     })
 
     const data = await res.json()
 
+    // Forward Set-Cookie from backend to browser so the client receives session cookie
+    const nextResponse = NextResponse.json(data, { status: res.status })
+    const setCookie = res.headers.get('set-cookie')
+    if (setCookie) nextResponse.headers.set('set-cookie', setCookie)
+
     if (!res.ok) {
       return NextResponse.json(data, { status: res.status })
     }
 
-    // After successful signup, trigger welcome email on backend (best-effort)
-    try {
-      await fetch(`${BACKEND}/send-welcome-email`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: body.email, name: body.name }),
-      })
-    } catch (e) {
-      // swallow email errors; signup already succeeded
-      console.warn('Failed to send welcome email:', e)
-    }
-
-    return NextResponse.json(data, { status: res.status })
+    return nextResponse
   } catch (err) {
     console.error('Signup proxy error', err)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json(
+      { error: 'Auth backend unreachable', detail: err?.message ?? 'Unknown error' },
+      { status: 500 }
+    )
   }
 }

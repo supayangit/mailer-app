@@ -59,13 +59,33 @@ export default function RegisterPage() {
     try {
       const result = await signup({ name, email, password, image })
       if (result?.error) {
-        toast.error(result.error.message || 'Registration failed')
-      } else if (result?.token && result?.user) {
-        // Store token and user in context
-        contextLogin(result.user, result.token)
-        toast.success('Account created! Welcome to Mailer App.')
-        router.push('/')
+        const errorMessage =
+          typeof result.error === 'string'
+            ? result.error
+            : result.error.message || result.error.detail || 'Registration failed'
+        console.error('Signup error response', result)
+        toast.error(errorMessage)
+      } else if (result && !result?.error) {
+        const authenticatedUser =
+          result.user ??
+          result.profile ??
+          result.session?.user ??
+          result.session?.session?.user
+        const token =
+          result.token ??
+          result.session?.token ??
+          result.session?.session?.token
+
+        if (authenticatedUser) {
+          contextLogin(authenticatedUser, token)
+          toast.success('Account created! Welcome to Mailer App.')
+          router.push('/')
+        } else {
+          console.error('Signup missing user response', result)
+          toast.error('Registration succeeded but could not load user profile')
+        }
       } else {
+        console.error('Signup unexpected response', result)
         toast.error('Registration successful but missing user data')
       }
     } catch {

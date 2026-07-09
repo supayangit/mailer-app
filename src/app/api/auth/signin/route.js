@@ -5,18 +5,31 @@ const BACKEND = process.env.BACKEND_URL || 'http://localhost:5000'
 export async function POST(request) {
   try {
     const body = await request.json()
+    const origin = request.headers.get('origin') || process.env.FRONTEND_URL
 
-    // Forward signin request to backend
-    const res = await fetch(`${BACKEND}/auth/signin`, {
+    // Forward signin request to the backend BetterAuth endpoint
+    const res = await fetch(`${BACKEND}/api/auth/sign-in/email`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(origin ? { Origin: origin } : {}),
+      },
       body: JSON.stringify(body),
     })
 
     const data = await res.json()
-    return NextResponse.json(data, { status: res.status })
+
+    // Forward Set-Cookie from backend to browser so the client receives session cookie
+    const nextResponse = NextResponse.json(data, { status: res.status })
+    const setCookie = res.headers.get('set-cookie')
+    if (setCookie) nextResponse.headers.set('set-cookie', setCookie)
+
+    return nextResponse
   } catch (err) {
     console.error('Signin proxy error', err)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json(
+      { error: 'Auth backend unreachable', detail: err?.message ?? 'Unknown error' },
+      { status: 500 }
+    )
   }
 }

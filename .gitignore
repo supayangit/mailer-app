@@ -24,6 +24,9 @@
 .DS_Store
 *.pem
 
+# ignore mailer server folder
+/mailer-server
+
 # debug
 npm-debug.log*
 yarn-debug.log*
