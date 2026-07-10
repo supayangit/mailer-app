@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
+import { fetchUserProfile, signout as signoutAPI } from '@/lib/authClient'
 
 const AuthContext = createContext(null)
 
@@ -28,28 +29,16 @@ export function AuthProvider({ children }) {
         }
       }
 
-      if (!token && !storedUser) {
-        setIsLoading(false)
-        return
-      }
-
       try {
-        const headers = { 'Content-Type': 'application/json' }
-        if (token) {
-          headers.Authorization = `Bearer ${token}`
-        }
+        const data = await fetchUserProfile(token ?? undefined)
 
-        const res = await fetch('/api/user/profile', {
-          method: 'GET',
-          headers,
-          credentials: 'same-origin',
-        })
-        const data = await res.json()
-
-        if (res.ok && data) {
+        if (data) {
           setUser(data)
           setIsAuthenticated(true)
           localStorage.setItem('user', JSON.stringify(data))
+          if (token) {
+            localStorage.setItem('token', token)
+          }
           console.log('AuthProvider: profile refreshed', { user: data })
         } else {
           console.warn('AuthProvider: failed to refresh profile', data)
@@ -60,6 +49,10 @@ export function AuthProvider({ children }) {
         }
       } catch (err) {
         console.error('AuthProvider: profile refresh error', err)
+        localStorage.removeItem('user')
+        localStorage.removeItem('token')
+        setUser(null)
+        setIsAuthenticated(false)
       } finally {
         setIsLoading(false)
       }
@@ -73,7 +66,7 @@ export function AuthProvider({ children }) {
     console.log('Auth state changed', { isAuthenticated, user, isLoading })
   }, [isAuthenticated, user, isLoading])
 
-  const login = (userData, token) => {
+  const login = useCallback((userData, token) => {
     setUser(userData)
     setIsAuthenticated(true)
     localStorage.setItem('user', JSON.stringify(userData))
@@ -83,12 +76,12 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('token')
     }
     console.log('AuthProvider: login', { user: userData, token })
-  }
+  }, [])
 
-  const logout = () => {
+  const logout = useCallback(() => {
     // Call backend to clear server-side session cookie, then clear client state
     try {
-      fetch('/api/auth/signout', { method: 'POST', credentials: 'same-origin' })
+      signoutAPI()
         .then(() => {
           setUser(null)
           setIsAuthenticated(false)
@@ -110,25 +103,28 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('user')
       localStorage.removeItem('token')
     }
-  }
+  }, [])
 
-  const updateUser = (userData) => {
+  const updateUser = useCallback((userData) => {
     setUser(userData)
     localStorage.setItem('user', JSON.stringify(userData))
     console.log('AuthProvider: updateUser', { user: userData })
-  }
+  }, [])
+
+  const contextValue = useMemo(
+    () => ({
+      user,
+      isAuthenticated,
+      isLoading,
+      login,
+      logout,
+      updateUser,
+    }),
+    [user, isAuthenticated, isLoading, login, logout, updateUser]
+  )
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated,
-        isLoading,
-        login,
-        logout,
-        updateUser,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   )

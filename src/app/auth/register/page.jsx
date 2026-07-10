@@ -57,7 +57,9 @@ export default function RegisterPage() {
   const onSubmit = async ({ name, email, password, image }) => {
     setLoading(true)
     try {
-      const result = await signup({ name, email, password, image })
+      const frontendOrigin = process.env.NEXT_PUBLIC_FRONTEND_URL || window.location.origin
+      const callbackURL = `${frontendOrigin}/auth/verify?redirect=/`
+      const result = await signup({ name, email, password, image, callbackURL })
       if (result?.error) {
         const errorMessage =
           typeof result.error === 'string'
@@ -76,17 +78,31 @@ export default function RegisterPage() {
           result.session?.token ??
           result.session?.session?.token
 
-        if (authenticatedUser) {
+        const isVerified = authenticatedUser?.emailVerified === true
+
+        // Send welcome email request to backend with name/email as URL params
+        try {
+          const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'
+          const params = new URLSearchParams({ name: name || '', email: email || '' })
+          fetch(`${backend}/api/send-welcome-mail?${params.toString()}`, {
+            method: 'GET',
+            credentials: 'include',
+          }).catch((e) => console.warn('welcome-mail API call failed', e))
+        } catch (e) {
+          console.warn('welcome-mail call construction failed', e)
+        }
+
+        if (isVerified) {
           contextLogin(authenticatedUser, token)
           toast.success('Account created! Welcome to Mailer App.')
           router.push('/')
         } else {
-          console.error('Signup missing user response', result)
-          toast.error('Registration succeeded but could not load user profile')
+          toast.success('Account created! Please verify your email before signing in.')
+          router.push('/auth/login')
         }
       } else {
-        console.error('Signup unexpected response', result)
-        toast.error('Registration successful but missing user data')
+        console.error('Signup missing user response', result)
+        toast.error('Registration succeeded but could not load user profile')
       }
     } catch {
       toast.error('Registration failed. Please try again.')
@@ -131,7 +147,7 @@ export default function RegisterPage() {
         {/* Logo */}
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2 group">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center group-hover:shadow-lg transition-shadow">
+            <div className="w-10 h-10 bg-linear-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center group-hover:shadow-lg transition-shadow">
               <span className="text-white font-bold text-lg">M</span>
             </div>
             <span className="text-2xl font-semibold text-gray-900">Mailer App</span>

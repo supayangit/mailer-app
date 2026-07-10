@@ -25,6 +25,7 @@ function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const redirect = searchParams.get('redirect') || '/'
+  const verified = searchParams.get('verified') === 'true'
   const { login, signInWithGoogle } = useAuth()
   const { login: contextLogin } = useAuthContext()
   const [showPassword, setShowPassword] = useState(false)
@@ -42,12 +43,19 @@ function LoginForm() {
     try {
       const result = await login({ email, password })
       if (result?.error) {
+        const isVerificationError = result.status === 403
         const errorMessage =
           typeof result.error === 'string'
             ? result.error
             : result.error.message || result.error.detail || 'Invalid credentials'
+
         console.error('Signin error response', result)
-        toast.error(errorMessage)
+
+        if (isVerificationError) {
+          toast.error('Please verify your email before signing in. Check your inbox for the verification link.')
+        } else {
+          toast.error(errorMessage)
+        }
       } else if (result && !result?.error) {
         const authenticatedUser =
           result.user ??
@@ -110,13 +118,18 @@ function LoginForm() {
         {/* Logo */}
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2 group">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center group-hover:shadow-lg transition-shadow">
+            <div className="w-10 h-10 bg-linear-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center group-hover:shadow-lg transition-shadow">
               <span className="text-white font-bold text-lg">M</span>
             </div>
             <span className="text-2xl font-semibold text-gray-900">Mailer App</span>
           </Link>
           <h1 className="mt-6 text-2xl font-bold text-foreground">Welcome back</h1>
           <p className="mt-2 text-sm text-muted-foreground">Sign in to your Mailer App account</p>
+          {verified && (
+            <div className="mt-4 rounded-2xl border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+              Your email has been verified. Please login now.
+            </div>
+          )}
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
